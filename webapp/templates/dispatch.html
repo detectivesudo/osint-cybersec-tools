@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Dispatch - {{ date.strftime('%B %d, %Y') }}{% endblock %}
+
+{% block content %}
+<header class="dispatch-header">
+    <div class="masthead">
+        <div class="masthead-rule"></div>
+        <h1>The Daily Dispatch</h1>
+        <div class="masthead-rule"></div>
+    </div>
+    <div class="dateline">
+        <span class="date">{{ date.strftime('%A, %B %d, %Y') }}</span>
+        <span class="separator">&bull;</span>
+        <span class="clock" id="live-clock"></span>
+    </div>
+    <p class="greeting">Good {{ "morning" if now_hour < 12 else ("afternoon" if now_hour < 17 else "evening") }}. Here's your briefing.</p>
+</header>
+
+<section class="dispatch-section calendar-section" id="schedule">
+    <h2 class="section-header">
+        <span class="section-icon">&#9783;</span>
+        Today's Schedule
+    </h2>
+    {% if events_today %}
+    <div class="event-timeline">
+        {% for event in events_today %}
+        <div class="event-row{% if event.all_day %} all-day{% endif %}">
+            <div class="event-time">
+                {% if event.all_day %}
+                <span class="time-badge all-day-badge">ALL DAY</span>
+                {% else %}
+                <span class="time-badge">{{ event.start }}</span>
+                {% if event.end %}<span class="time-end">{{ event.end }}</span>{% endif %}
+                {% endif %}
+            </div>
+            <div class="event-details">
+                <span class="event-title">{{ event.title }}</span>
+                {% if event.location %}<span class="event-location">{{ event.location }}</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% elif not calendar_configured %}
+    <div class="empty-state">
+        <p>No calendars connected.</p>
+        <div class="setup-hints">
+            {% if google_configured %}
+            <a href="{{ url_for('auth_google') }}" class="btn btn-connect">Connect Google Calendar</a>
+            {% endif %}
+            <p class="hint-text">Set <code>ICS_FEEDS</code>, <code>CALDAV_*</code>, or <code>GOOGLE_CLIENT_*</code> env vars to connect calendars.</p>
+        </div>
+    </div>
+    {% else %}
+    <p class="empty-note">No events scheduled today.</p>
+    {% endif %}
+
+    {% if events_tomorrow %}
+    <h3 class="subsection-header">Tomorrow &mdash; {{ tomorrow_date.strftime('%A, %B %d') }}</h3>
+    <div class="event-timeline tomorrow">
+        {% for event in events_tomorrow %}
+        <div class="event-row{% if event.all_day %} all-day{% endif %}">
+            <div class="event-time">
+                {% if event.all_day %}
+                <span class="time-badge all-day-badge">ALL DAY</span>
+                {% else %}
+                <span class="time-badge">{{ event.start }}</span>
+                {% endif %}
+            </div>
+            <div class="event-details">
+                <span class="event-title">{{ event.title }}</span>
+                {% if event.location %}<span class="event-location">{{ event.location }}</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if google_connected %}
+    <div class="calendar-status">
+        <span class="status-dot connected"></span> Google Calendar connected
+        <a href="{{ url_for('auth_google_disconnect') }}" class="disconnect-link">(disconnect)</a>
+    </div>
+    {% elif google_configured %}
+    <div class="calendar-status">
+        <a href="{{ url_for('auth_google') }}" class="btn btn-sm">Connect Google Calendar</a>
+    </div>
+    {% endif %}
+</section>
+
+<section class="dispatch-section news-section" id="news">
+    <h2 class="section-header">
+        <span class="section-icon">&#9873;</span>
+        News Desk
+    </h2>
+    {% for category, articles in news.items() %}
+    {% if articles %}
+    <div class="news-category">
+        <h3 class="category-header">{{ news_labels.get(category, category|title) }}</h3>
+        <ul class="article-list">
+            {% for article in articles %}
+            <li class="article-item">
+                <a href="{{ article.link }}" target="_blank" rel="noopener" class="article-title">{{ article.title }}</a>
+                <span class="article-meta">
+                    <span class="article-source">{{ article.source }}</span>
+                    {% if article.published %}<span class="article-time">{{ article.published }}</span>{% endif %}
+                </span>
+                {% if article.summary %}<p class="article-summary">{{ article.summary }}</p>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% set has_articles = news.values() | sum(start=[]) | length > 0 if news else false %}
+    {% if not has_articles %}
+    <p class="empty-note">Unable to fetch news at this time. Check your internet connection.</p>
+    {% endif %}
+</section>
+
+<section class="dispatch-section lighthearted-section" id="corner">
+    <h2 class="section-header">
+        <span class="section-icon">&#9734;</span>
+        Dispatch Corner
+    </h2>
+    <div class="lighthearted-card">
+        {% if lighthearted.type == "joke" %}
+        <div class="content-label">Dad Joke of the Day</div>
+        <blockquote class="fun-content">{{ lighthearted.content }}</blockquote>
+        {% elif lighthearted.type == "quote" %}
+        <div class="content-label">Inspiration of the Day</div>
+        <blockquote class="fun-content">&ldquo;{{ lighthearted.content }}&rdquo;</blockquote>
+        {% if lighthearted.author %}
+        <cite class="fun-author">&mdash; {{ lighthearted.author }}</cite>
+        {% endif %}
+        {% elif lighthearted.type == "fact" %}
+        <div class="content-label">Fun Fact of the Day</div>
+        <blockquote class="fun-content">{{ lighthearted.content }}</blockquote>
+        {% endif %}
+    </div>
+</section>
+
+<footer class="dispatch-footer">
+    <div class="footer-rule"></div>
+    <p>Generated at <span id="gen-time">{{ gen_time }}</span> &bull; Auto-refreshes every 30 minutes</p>
+</footer>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='dispatch.js') }}"></script>
+{% endblock %}

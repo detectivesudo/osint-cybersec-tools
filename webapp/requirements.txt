@@ -1,0 +1,12 @@
+flask>=3.0
+requests>=2.31
+icalendar>=5.0
+python-dateutil>=2.9
+
+# Optional - for Google Calendar OAuth2
+# google-auth>=2.28
+# google-auth-oauthlib>=1.2
+# google-api-python-client>=2.118
+
+# Optional - for CalDAV/iCloud
+# caldav>=1.3

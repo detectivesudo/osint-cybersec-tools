@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ code }} - Daily Dispatch{% endblock %}
+
+{% block content %}
+<header class="dispatch-header compact">
+    <h1>The Daily Dispatch</h1>
+</header>
+
+<section class="dispatch-section error-section">
+    <div class="error-card">
+        <h2>{{ code }}</h2>
+        <p>{{ message }}</p>
+        <a href="{{ url_for('dispatch') }}" class="btn">Return to Dispatch</a>
+    </div>
+</section>
+{% endblock %}
