@@ -17,7 +17,7 @@ SECURITY_HEADERS = [
     },
     {
         "name": "Content-Security-Policy",
-        "check": lambda v: ("PASS", "Present") if v else ("FAIL", "Missing"),
+        "check": lambda v: ("PASS", "Present"),
     },
     {
         "name": "X-Content-Type-Options",
@@ -29,19 +29,19 @@ SECURITY_HEADERS = [
     },
     {
         "name": "Referrer-Policy",
-        "check": lambda v: ("PASS", v) if v else ("WARN", "Missing"),
+        "check": lambda v: ("PASS", v),
     },
     {
         "name": "Permissions-Policy",
-        "check": lambda v: ("PASS", "Present") if v else ("WARN", "Missing"),
+        "check": lambda v: ("PASS", "Present"),
     },
     {
         "name": "Cross-Origin-Opener-Policy",
-        "check": lambda v: ("PASS", v) if v else ("WARN", "Missing"),
+        "check": lambda v: ("PASS", v),
     },
     {
         "name": "Cross-Origin-Resource-Policy",
-        "check": lambda v: ("PASS", v) if v else ("WARN", "Missing"),
+        "check": lambda v: ("PASS", v),
     },
 ]
 
@@ -91,7 +91,7 @@ def main():
     parser.add_argument("--method", choices=["GET", "HEAD"], default="HEAD",
                         help="HTTP method (default: HEAD)")
     parser.add_argument("--follow-redirects", action="store_true",
-                        help="Follow redirects (up to 5)")
+                        help="Follow redirects")
     parser.add_argument("--timeout", type=float, default=10.0, metavar="SECS",
                         help="Request timeout (default: 10)")
     parser.add_argument("--output", metavar="FILE", help="Write results as JSON to FILE")

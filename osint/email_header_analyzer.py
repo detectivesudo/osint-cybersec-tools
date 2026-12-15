@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from email import policy
+from email.utils import parseaddr
 
 
 IP_RE = re.compile(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b")
@@ -15,10 +16,10 @@ RECEIVED_FROM_RE = re.compile(r"from\s+(\S+)\s+\(([^)]+)\)", re.IGNORECASE)
 def classify_ip(ip_str: str) -> str:
     try:
         ip = ipaddress.ip_address(ip_str)
-        if ip.is_private:
-            return "private"
         if ip.is_loopback:
             return "loopback"
+        if ip.is_private:
+            return "private"
         return "public"
     except ValueError:
         return "invalid"
@@ -43,28 +44,20 @@ def analyze(msg: email.message.Message) -> dict:
     ]
 
     auth_results = msg.get("Authentication-Results", "")
-    result["authentication"] = {
-        "spf":   "pass" if "spf=pass"   in auth_results.lower() else
-                 "fail" if "spf=fail"   in auth_results.lower() else "none",
-        "dkim":  "pass" if "dkim=pass"  in auth_results.lower() else
-                 "fail" if "dkim=fail"  in auth_results.lower() else "none",
-        "dmarc": "pass" if "dmarc=pass" in auth_results.lower() else
-                 "fail" if "dmarc=fail" in auth_results.lower() else "none",
-    }
+    result["authentication"] = {}
+    for mech in ("spf", "dkim", "dmarc"):
+        m = re.search(rf"\b{mech}=(\w+)", auth_results, re.IGNORECASE)
+        result["authentication"][mech] = m.group(1).lower() if m else "none"
 
     flags = []
     from_addr = result.get("From", "")
     reply_to  = result.get("Reply-To", "")
-    if reply_to and reply_to.strip() and reply_to.strip() != from_addr.strip():
+    if reply_to.strip() and parseaddr(reply_to)[1].lower() != parseaddr(from_addr)[1].lower():
         flags.append(f"Reply-To ({reply_to}) differs from From ({from_addr})")
 
-    auth = result["authentication"]
-    if auth["spf"] == "fail":
-        flags.append("SPF check failed")
-    if auth["dkim"] == "fail":
-        flags.append("DKIM check failed")
-    if auth["dmarc"] == "fail":
-        flags.append("DMARC check failed")
+    for mech, value in result["authentication"].items():
+        if value not in ("pass", "none"):
+            flags.append(f"{mech.upper()} result: {value}")
 
     result["flags"] = flags
     return result

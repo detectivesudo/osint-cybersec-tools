@@ -27,11 +27,11 @@ def parse_ports(spec: str) -> list[int]:
     ports = []
     for part in spec.split(","):
         part = part.strip()
-        if "-" in part:
-            lo, hi = part.split("-", 1)
-            ports.extend(range(int(lo), int(hi) + 1))
-        else:
-            ports.append(int(part))
+        lo_s, _, hi_s = part.partition("-")
+        lo, hi = int(lo_s), int(hi_s or lo_s)
+        if not 1 <= lo <= hi <= 65535:
+            raise ValueError(f"invalid port range: {part}")
+        ports.extend(range(lo, hi + 1))
     return sorted(set(ports))
 
 
@@ -67,11 +67,15 @@ def main():
     args = parser.parse_args()
 
     try:
+        ports = parse_ports(args.ports)
+    except ValueError as e:
+        parser.error(f"--ports: {e}")
+
+    try:
         host = socket.gethostbyname(args.target)
     except socket.gaierror as e:
         sys.exit(f"Error resolving {args.target}: {e}")
 
-    ports = parse_ports(args.ports)
     print(f"Scanning {args.target} ({host}) — {len(ports)} port(s)\n")
 
     open_ports = []

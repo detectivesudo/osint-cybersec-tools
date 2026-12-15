@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 import json
+import os
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -11,7 +14,6 @@ try:
 except ImportError:
     sys.exit("Error: dnspython not installed. Run: pip install dnspython")
 
-import os
 DEFAULT_WORDLIST = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "wordlists", "subdomains-small.txt"
 )
@@ -21,9 +23,6 @@ def resolve_a(subdomain: str, resolver: dns.resolver.Resolver, timeout: float) -
     try:
         answers = resolver.resolve(subdomain, "A", lifetime=timeout)
         return [str(r) for r in answers]
-    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.exception.Timeout,
-            dns.resolver.NoNameservers):
-        return []
     except Exception:
         return []
 

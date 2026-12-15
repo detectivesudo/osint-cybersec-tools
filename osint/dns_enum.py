@@ -20,12 +20,12 @@ def query(domain: str, rtype: str, resolver: dns.resolver.Resolver, timeout: flo
             if rtype == "MX":
                 results.append(f"{rdata.preference} {rdata.exchange}")
             elif rtype == "TXT":
-                results.append(" ".join(p.decode() for p in rdata.strings))
+                results.append(" ".join(p.decode(errors="replace") for p in rdata.strings))
             else:
                 results.append(str(rdata))
         return results
     except dns.resolver.NXDOMAIN:
-        return ["[NXDOMAIN — domain does not exist]"]
+        raise
     except dns.resolver.NoAnswer:
         return []
     except dns.exception.Timeout:
@@ -55,7 +55,10 @@ def main():
     print(f"Domain: {args.domain}\n")
 
     for rtype in args.types:
-        records = query(args.domain, rtype, resolver, args.timeout)
+        try:
+            records = query(args.domain, rtype, resolver, args.timeout)
+        except dns.resolver.NXDOMAIN:
+            sys.exit(f"[NXDOMAIN] {args.domain} does not exist")
         all_results[rtype] = records
         if records:
             print(f"[{rtype}]")

@@ -61,7 +61,7 @@ while getopts "i:o:dsl:uLc:x:m:Sh" opt; do
         m) LIMIT="$OPTARG" ;;
         S) STATS_ONLY=true ;;
         h) usage ;;
-        *) echo "Unknown option: -$OPTARG" >&2; exit 2 ;;
+        *) echo "Run with -h for usage." >&2; exit 2 ;;
     esac
 done
 
@@ -80,61 +80,66 @@ read_input() {
 
 if $STATS_ONLY; then
     read_input | awk '
-    BEGIN { total=0; chars=0 }
     { total++; chars += length($0) }
+    !seen[$0]++ { unique++ }
     END {
-        avg = (total > 0) ? chars/total : 0
         printf "Total lines:  %d\n", total
-        printf "Avg length:   %.1f\n", avg
+        printf "Unique lines: %d\n", unique
+        printf "Avg length:   %.1f\n", (total > 0) ? chars/total : 0
     }'
-    # unique count requires a second pass; reads file again (not usable with stdin)
-    unique=$(read_input | sort | uniq | wc -l)
-    echo "Unique lines: $unique"
     exit 0
 fi
 
-run_pipeline() {
-    local data
-    data=$(read_input)
-
+# Each stage passes data through unchanged (cat) when its flag is unset,
+# so the whole run is one streaming pipeline with no buffering in bash.
+filter_length() {
     if [[ -n "$LENGTH_MIN" || -n "$LENGTH_MAX" ]]; then
-        local min="${LENGTH_MIN:-0}"
-        local max="${LENGTH_MAX:-99999}"
-        data=$(echo "$data" | awk -v mn="$min" -v mx="$max" 'length >= mn && length <= mx')
+        awk -v mn="${LENGTH_MIN:-0}" -v mx="${LENGTH_MAX:-99999}" 'length >= mn && length <= mx'
+    else
+        cat
     fi
-
-    if [[ -n "$FILTER_CHAR" ]]; then
-        data=$(echo "$data" | grep -F -- "$FILTER_CHAR" || true)
-    fi
-
-    if [[ -n "$EXCLUDE_PAT" ]]; then
-        data=$(echo "$data" | grep -Ev -- "$EXCLUDE_PAT" || true)
-    fi
-
-    if $DO_LOWER; then
-        data=$(echo "$data" | tr '[:upper:]' '[:lower:]')
-    elif $DO_UPPER; then
-        data=$(echo "$data" | tr '[:lower:]' '[:upper:]')
-    fi
-
-    if $DO_DEDUP; then
-        data=$(echo "$data" | sort -u)
-    elif $DO_SORT; then
-        data=$(echo "$data" | sort)
-    fi
-
-    if [[ -n "$LIMIT" ]]; then
-        data=$(echo "$data" | head -n "$LIMIT")
-    fi
-
-    echo "$data"
 }
 
-result=$(run_pipeline)
+filter_char() {
+    if [[ -n "$FILTER_CHAR" ]]; then grep -F -- "$FILTER_CHAR" || true; else cat; fi
+}
+
+filter_exclude() {
+    if [[ -n "$EXCLUDE_PAT" ]]; then grep -Ev -- "$EXCLUDE_PAT" || true; else cat; fi
+}
+
+convert_case() {
+    if $DO_LOWER; then
+        tr '[:upper:]' '[:lower:]'
+    elif $DO_UPPER; then
+        tr '[:lower:]' '[:upper:]'
+    else
+        cat
+    fi
+}
+
+sort_dedup() {
+    if $DO_DEDUP; then
+        sort -u
+    elif $DO_SORT; then
+        sort
+    else
+        cat
+    fi
+}
+
+limit_lines() {
+    # awk instead of head so upstream stages don't get SIGPIPE under pipefail.
+    if [[ -n "$LIMIT" ]]; then awk -v n="$LIMIT" 'NR <= n'; else cat; fi
+}
+
+run_pipeline() {
+    read_input | filter_length | filter_char | filter_exclude | convert_case | sort_dedup | limit_lines
+}
 
 if [[ -n "$OUTPUT" ]]; then
-    echo "$result" > "$OUTPUT"
+    run_pipeline > "$OUTPUT"
     echo "Written to $OUTPUT" >&2
 else
-    echo "$result"
+    run_pipeline
 fi

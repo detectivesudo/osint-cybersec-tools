@@ -6,17 +6,16 @@ import sys
 
 HASH_SIGNATURES = [
     ("Argon2",       re.compile(r"^\$argon2(i|d|id)\$"), None),
-    ("bcrypt",       re.compile(r"^\$2[ab]?\$\d{2}\$.{53}$"), None),
+    ("bcrypt",       re.compile(r"^\$2[abxy]?\$\d{2}\$.{53}$"), None),
     ("scrypt",       re.compile(r"^\$scrypt\$"), None),
     ("PBKDF2-SHA256",re.compile(r"^\$pbkdf2-sha256\$"), None),
     ("PBKDF2-SHA512",re.compile(r"^\$pbkdf2-sha512\$"), None),
-    ("Kerberos 5 TGT",re.compile(r"^\$krb5tgs\$"), None),
+    ("Kerberos 5 TGS-REP",re.compile(r"^\$krb5tgs\$"), None),
     ("Kerberos 5 AS-REP",re.compile(r"^\$krb5asrep\$"), None),
     ("WordPress (phpass)",re.compile(r"^\$P\$"), None),
-    ("Cisco IOS (type 5)",re.compile(r"^\$1\$"), None),
+    ("MD5 crypt / Cisco IOS type 5",re.compile(r"^\$1\$"), None),
     ("SHA-512 crypt",re.compile(r"^\$6\$"), None),
     ("SHA-256 crypt",re.compile(r"^\$5\$"), None),
-    ("MD5 crypt",    re.compile(r"^\$1\$"), None),
     ("MySQL 4.1+",   re.compile(r"^\*[0-9A-F]{40}$"), 41),
     ("LM Hash",      re.compile(r"^[0-9A-F]{32}$"), 32),
     ("NTLM",         re.compile(r"^[0-9a-fA-F]{32}$"), 32),
@@ -41,8 +40,8 @@ HASH_SIGNATURES = [
 
 PREFIX_PRIORITY = {
     "Argon2", "bcrypt", "scrypt", "PBKDF2-SHA256", "PBKDF2-SHA512",
-    "Kerberos 5 TGT", "Kerberos 5 AS-REP", "WordPress (phpass)",
-    "Cisco IOS (type 5)", "SHA-512 crypt", "SHA-256 crypt", "MySQL 4.1+",
+    "Kerberos 5 TGS-REP", "Kerberos 5 AS-REP", "WordPress (phpass)",
+    "MD5 crypt / Cisco IOS type 5", "SHA-512 crypt", "SHA-256 crypt", "MySQL 4.1+",
 }
 
 

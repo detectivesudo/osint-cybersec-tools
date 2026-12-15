@@ -34,6 +34,8 @@ GUESSES_PER_SEC = 1e10  # offline fast hash (e.g. MD5)
 
 
 def crack_time_str(entropy: float) -> str:
+    if entropy > 100:
+        return "centuries"
     seconds = (2 ** entropy) / GUESSES_PER_SEC
     if seconds < 1:
         return "instant"
@@ -50,7 +52,7 @@ def crack_time_str(entropy: float) -> str:
     return "centuries"
 
 
-def analyze(password: str, verbose: bool) -> dict:
+def analyze(password: str) -> dict:
     details = []
     score = 0
 
@@ -69,7 +71,7 @@ def analyze(password: str, verbose: bool) -> dict:
         charset += 64
 
     length = len(password)
-    entropy = math.log2(max(charset, 1) ** max(length, 1))
+    entropy = length * math.log2(charset) if charset else 0.0
 
     # Base score from entropy (0–70 points)
     base = min(70, entropy * 1.4)
@@ -94,13 +96,14 @@ def analyze(password: str, verbose: bool) -> dict:
     if re.search(r"(.)\1{2,}", password):
         score -= 10
         details.append("Repeating characters → -10 pts")
-    for walk in KEYBOARD_WALKS:
-        for window in range(4, len(walk) + 1):
-            chunk = walk[:window]
-            if chunk in lower or chunk[::-1] in lower:
-                score -= 15
-                details.append(f"Keyboard walk '{chunk}' → -15 pts")
-                break
+    walk_hit = next(
+        (walk[:w] for walk in KEYBOARD_WALKS for w in range(4, len(walk) + 1)
+         if walk[:w] in lower or walk[:w][::-1] in lower),
+        None,
+    )
+    if walk_hit:
+        score -= 15
+        details.append(f"Keyboard walk '{walk_hit}' → -15 pts")
 
     if password.isdigit():
         score -= 10
@@ -144,7 +147,7 @@ def main():
     else:
         parser.error("Provide a password argument or use --stdin.")
 
-    result = analyze(password, args.verbose)
+    result = analyze(password)
 
     print(f"Score:      {result['score']}/100  ({result['tier']})")
     print(f"Length:     {result['length']}")

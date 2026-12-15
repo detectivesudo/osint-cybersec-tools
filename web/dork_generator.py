@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import argparse
 import json
-import sys
 import urllib.parse
 
 DORK_TEMPLATES: dict[str, list[str]] = {

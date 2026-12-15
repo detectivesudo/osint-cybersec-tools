@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 import json
 import sys
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 try:
@@ -9,41 +12,40 @@ try:
 except ImportError:
     sys.exit("Error: requests not installed. Run: pip install requests")
 
+# name -> (url template, body marker meaning "absent" or None to rely on status code).
+# Platforms that answer 200 for any username (SPAs like Spotify/Twitch) are excluded.
 PLATFORMS = {
-    "GitHub":       "https://github.com/{u}",
-    "GitLab":       "https://gitlab.com/{u}",
-    "Reddit":       "https://www.reddit.com/user/{u}",
-    "HackerNews":   "https://news.ycombinator.com/user?id={u}",
-    "Dev.to":       "https://dev.to/{u}",
-    "Mastodon":     "https://mastodon.social/@{u}",
-    "Keybase":      "https://keybase.io/{u}",
-    "Replit":       "https://replit.com/@{u}",
-    "Pastebin":     "https://pastebin.com/u/{u}",
-    "CodePen":      "https://codepen.io/{u}",
-    "Gravatar":     "https://gravatar.com/{u}",
-    "Twitch":       "https://www.twitch.tv/{u}",
-    "Steam":        "https://steamcommunity.com/id/{u}",
-    "Spotify":      "https://open.spotify.com/user/{u}",
-    "Lichess":      "https://lichess.org/@/{u}",
-    "Chess.com":    "https://www.chess.com/member/{u}",
-    "Kaggle":       "https://www.kaggle.com/{u}",
-    "Npmjs":        "https://www.npmjs.com/~{u}",
-    "PyPI":         "https://pypi.org/user/{u}/",
-    "Sourcehut":    "https://sr.ht/~{u}",
+    "GitHub":       ("https://github.com/{u}", None),
+    "GitLab":       ("https://gitlab.com/{u}", None),
+    "Reddit":       ("https://www.reddit.com/user/{u}", None),
+    "HackerNews":   ("https://news.ycombinator.com/user?id={u}", "No such user."),
+    "Dev.to":       ("https://dev.to/{u}", None),
+    "Mastodon":     ("https://mastodon.social/@{u}", None),
+    "Keybase":      ("https://keybase.io/{u}", None),
+    "Replit":       ("https://replit.com/@{u}", None),
+    "Pastebin":     ("https://pastebin.com/u/{u}", None),
+    "CodePen":      ("https://codepen.io/{u}", None),
+    "Gravatar":     ("https://gravatar.com/{u}", None),
+    "Steam":        ("https://steamcommunity.com/id/{u}", "The specified profile could not be found."),
+    "Lichess":      ("https://lichess.org/@/{u}", None),
+    "Chess.com":    ("https://www.chess.com/member/{u}", None),
+    "Kaggle":       ("https://www.kaggle.com/{u}", None),
+    "Npmjs":        ("https://www.npmjs.com/~{u}", None),
+    "Sourcehut":    ("https://sr.ht/~{u}", None),
 }
 
 FOUND_CODES = {200, 201}
 NOT_FOUND_CODES = {404, 410}
 
 
-def check_platform(platform: str, url: str, username: str, timeout: float) -> dict:
+def check_platform(platform: str, url: str, marker: str | None, timeout: float) -> dict:
     try:
-        resp = requests.head(url, timeout=timeout, allow_redirects=True,
-                             headers={"User-Agent": "Mozilla/5.0"})
-        if resp.status_code in FOUND_CODES:
-            status = "found"
-        elif resp.status_code in NOT_FOUND_CODES:
+        resp = requests.get(url, timeout=timeout, allow_redirects=True,
+                            headers={"User-Agent": "Mozilla/5.0"})
+        if resp.status_code in NOT_FOUND_CODES or (marker and marker in resp.text):
             status = "not_found"
+        elif resp.status_code in FOUND_CODES:
+            status = "found"
         else:
             status = f"unknown ({resp.status_code})"
     except requests.Timeout:
@@ -67,15 +69,13 @@ def main():
     u = args.username
     print(f"Searching for username: {u}\n")
 
-    tasks = {
-        platform: url.format(u=u) for platform, url in PLATFORMS.items()
-    }
+    quoted = urllib.parse.quote(u, safe="")
 
     results = []
     with ThreadPoolExecutor(max_workers=args.threads) as executor:
         futures = {
-            executor.submit(check_platform, platform, url, u, args.timeout): platform
-            for platform, url in tasks.items()
+            executor.submit(check_platform, platform, url.format(u=quoted), marker, args.timeout): platform
+            for platform, (url, marker) in PLATFORMS.items()
         }
         for future in as_completed(futures):
             r = future.result()

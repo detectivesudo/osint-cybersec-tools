@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+from __future__ import annotations
+
 import argparse
 import json
 import sys
@@ -12,12 +14,10 @@ try:
 except ImportError:
     sys.exit("Error: requests not installed. Run: pip install requests")
 
-DEFAULT_CODES = {200, 201, 301, 302, 403}
-
-
-def make_session() -> requests.Session:
+def make_session(pool_size: int) -> requests.Session:
     s = requests.Session()
-    adapter = HTTPAdapter(max_retries=Retry(total=1, backoff_factor=0.5))
+    adapter = HTTPAdapter(pool_connections=pool_size, pool_maxsize=pool_size,
+                          max_retries=Retry(total=1, backoff_factor=0.5))
     s.mount("http://", adapter)
     s.mount("https://", adapter)
     s.headers.update({"User-Agent": "Mozilla/5.0 (web-fuzzer/1.0)"})
@@ -38,10 +38,6 @@ def fuzz_path(session: requests.Session, base: str, path: str,
             "size": len(resp.content),
             "redirect": resp.headers.get("Location"),
         }
-    except requests.Timeout:
-        return None
-    except requests.ConnectionError:
-        return None
     except Exception:
         return None
 
@@ -70,9 +66,6 @@ def main():
     report_codes = {int(c.strip()) for c in args.status_codes.split(",")}
     extensions = [e.strip().lstrip(".") for e in args.extensions.split(",")] if args.extensions else []
 
-    if not args.wordlist:
-        parser.error("--wordlist is required")
-
     try:
         with open(args.wordlist) as f:
             words = [line.strip() for line in f if line.strip() and not line.startswith("#")]
@@ -88,7 +81,8 @@ def main():
     print(f"Wordlist: {len(words)} words | Extensions: {extensions or 'none'} | Paths: {len(paths)}\n")
 
     found = []
-    session = make_session()
+    failed = 0
+    session = make_session(args.threads)
 
     with ThreadPoolExecutor(max_workers=args.threads) as executor:
         futures = {
@@ -97,13 +91,17 @@ def main():
         }
         for future in as_completed(futures):
             r = future.result()
-            if r and r["status"] in report_codes:
+            if r is None:
+                failed += 1
+            elif r["status"] in report_codes:
                 found.append(r)
                 redirect = f" -> {r['redirect']}" if r["redirect"] else ""
                 print(f"[{r['status']}] {r['url']:<60} ({r['size']} bytes){redirect}")
 
     found.sort(key=lambda x: (x["status"], x["path"]))
     print(f"\n{len(found)} path(s) found.")
+    if failed:
+        print(f"[!] {failed} request(s) failed (timeout or connection error).")
 
     if args.output:
         with open(args.output, "w") as f:
